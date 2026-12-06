@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <!-- viewport meta = makes the page scale properly on phones -->
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+  <title>Real-Time Chat</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- ===== Screen 1: choose a username ===== -->
+  <section id="login-screen" class="screen">
+    <form id="login-form" class="card">
+      <h1>Real-Time Chat</h1>
+      <p class="hint">CSEN 503 messaging system</p>
+      <input id="username-input" placeholder="Username" autocomplete="username" maxlength="20" required>
+      <input id="password-input" type="password" placeholder="Password" autocomplete="current-password" required>
+      <label class="hint" for="protocol-select">Protocol</label>
+      <select id="protocol-select">
+        <option value="json">A: JSON over WebSocket</option>
+        <option value="custom">B: CHAT/1 (custom)</option>
+      </select>
+      <p id="login-error" class="error"></p>
+      <div class="row">
+        <button type="submit" value="login">Log in</button>
+        <button type="submit" value="register" class="secondary">Register</button>
+      </div>
+    </form>
+  </section>
+
+  <!-- ===== Screen 2: the chat app ===== -->
+  <section id="app-screen" class="screen hidden">
+
+    <!-- Left side: conversation list (full screen on phones) -->
+    <aside id="sidebar">
+      <header class="sidebar-header">
+        <span id="me-label"></span>
+        <span id="status" class="status offline">offline</span>
+      </header>
+      <button id="new-group-btn" class="secondary">+ New group</button>
+      <h2>Groups</h2>
+      <ul id="group-list" class="conv-list"></ul>
+      <h2>People</h2>
+      <ul id="user-list" class="conv-list"></ul>
+    </aside>
+
+    <!-- Right side: the open conversation -->
+    <main id="chat">
+      <header class="chat-header">
+        <button id="back-btn" class="icon" aria-label="Back">&#8592;</button>
+        <div>
+          <div id="chat-title">Pick a conversation</div>
+          <div id="chat-subtitle" class="hint"></div>
+        </div>
+      </header>
+      <ul id="messages"></ul>
+      <form id="send-form">
+        <!-- textarea (not input) so a message can have several lines -->
+        <textarea id="message-input" rows="1" placeholder="Type a message" disabled></textarea>
+        <button id="send-btn" type="submit" disabled>Send</button>
+      </form>
+    </main>
+  </section>
+
+  <!-- ===== Pop-up: create a group ===== -->
+  <div id="group-dialog" class="overlay hidden">
+    <form id="group-form" class="card">
+      <h2>New group</h2>
+      <input id="group-name-input" placeholder="Group name" maxlength="30" required>
+      <p class="hint">Choose members:</p>
+      <div id="group-members"></div>
+      <div class="row">
+        <button type="button" id="group-cancel" class="secondary">Cancel</button>
+        <button type="submit">Create</button>
+      </div>
+    </form>
+  </div>
+
+  <script src="codec.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
