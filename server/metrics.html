@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<!-- Live metrics page (Member 4). Polls /api/metrics every second, no reload needed. -->
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Server metrics</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 24px; background: #f5f6f8; color: #222; }
+    h1 { font-size: 20px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; }
+    .tile { background: #fff; border-radius: 10px; padding: 14px; box-shadow: 0 1px 3px #0002; }
+    .label { font-size: 13px; color: #666; }
+    .value { font-size: 28px; font-weight: 600; margin-top: 4px; }
+    .small { font-size: 15px; font-weight: 400; word-break: break-word; }
+    #status { font-size: 13px; color: #888; margin-bottom: 12px; }
+  </style>
+</head>
+<body>
+  <h1>Chat server: live metrics</h1>
+  <div id="status">connecting…</div>
+  <div class="grid" id="grid"></div>
+
+  <script>
+    // label, field, formatter
+    const TILES = [
+      ["Active connections", "active_connections"],
+      ["Messages / s", "messages_per_s"],
+      ["Bytes in / s", "bytes_in_per_s"],
+      ["Bytes out / s", "bytes_out_per_s"],
+      ["Avg processing (ms)", "avg_processing_ms"],
+      ["Messages routed", "total_messages"],
+      ["Stored in database", "stored_messages"],
+      ["Duplicates ignored", "duplicates_ignored"],
+      ["Online users", "online_users", (v) => v.join(", ") || "—", true],
+      ["By protocol", "connections_by_protocol",
+        (v) => Object.entries(v).map(([k, n]) => `${k}: ${n}`).join(", ") || "—", true],
+      ["Uptime (s)", "uptime_s"],
+    ];
+
+    async function refresh() {
+      try {
+        const m = await (await fetch("/api/metrics")).json();
+        document.getElementById("grid").replaceChildren(...TILES.map(([label, key, fmt, small]) => {
+          const tile = document.createElement("div");
+          tile.className = "tile";
+          const l = document.createElement("div"); l.className = "label"; l.textContent = label;
+          const v = document.createElement("div"); v.className = "value" + (small ? " small" : "");
+          v.textContent = fmt ? fmt(m[key]) : m[key];
+          tile.append(l, v);
+          return tile;
+        }));
+        document.getElementById("status").textContent = "updated " + new Date().toLocaleTimeString();
+      } catch (e) {
+        document.getElementById("status").textContent = "server not reachable";
+      }
+    }
+    refresh();
+    setInterval(refresh, 1000);
+  </script>
+</body>
+</html>
