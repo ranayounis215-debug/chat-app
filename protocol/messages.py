@@ -11,6 +11,7 @@ Client -> server
   sync_request  since            (newest serverTs the client already has)
   chat          id, to, isGroup, timestamp, body
   group_create  groupId, name, members[]
+  ping          (no fields) "I'm still here", sent every few seconds by the page
 
 Server -> client
   auth_ok / auth_error(reason)
@@ -36,6 +37,7 @@ CLIENT_SCHEMA = {
     "sync_request": {"since": int},
     "chat":         {"id": str, "to": str, "isGroup": bool, "timestamp": int, "body": str},
     "group_create": {"groupId": str, "name": str, "members": list},
+    "ping":         {},
 }
 
 
