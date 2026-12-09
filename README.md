@@ -44,13 +44,17 @@ make sure the hotspot does not use "client isolation".
 - **Link/network layer:** all devices are on one LAN; the server listens on `0.0.0.0` and prints its LAN IP.
 - **Transport layer:** TCP for everything (WebSocket runs on top of TCP). One asyncio event loop
   handles all clients at once; each client has its own send queue, so a slow phone never delays others.
-- **Closed sockets:** clients are pinged every 4 s and dropped if they stop answering. Errors on
-  one socket are caught so they never affect other connections.
+- **Closed sockets:** the server pings every client every 4 s and drops it if it stops answering.
+  The page also sends a `ping` message every 3 s; a phone that puts the browser in the background
+  stops running the page, so if the server hears nothing for 9 s it closes that connection
+  (some Android phones keep the socket itself open in the background). The page also closes
+  its socket itself when it is hidden. Errors on one socket are caught so they never affect
+  other connections.
 
 ## Application-layer protocols
 Both protocols carry the same message types ([client/README.md](client/README.md) has the full table):
 `hello`, `auth_ok`/`auth_error`, `sync_request`/`sync_response`, `chat`, `ack`, `group_create`,
-`group_info`, `users`, `error`.
+`group_info`, `users`, `error`, `ping`.
 
 **Protocol A: JSON over WebSocket** (`protocol/json_codec.py`, sub-protocol `chat-json`)
 - One JSON object per WebSocket message; WebSocket does the framing.
