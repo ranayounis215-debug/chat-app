@@ -11,7 +11,9 @@ The WebSocket can speak either protocol. The browser offers a sub-protocol
 name ("chat-json" or "chat-custom") and the codec is chosen per connection,
 so phones on different protocols can still chat with each other.
 """
+import asyncio
 import logging
+import time
 from pathlib import Path
 
 from aiohttp import web, WSMsgType
@@ -25,6 +27,17 @@ log = logging.getLogger("ws")
 # (airplane mode, closed tab) stops answering, and its socket is closed
 # within ~2 heartbeats, so the connection count drops quickly.
 HEARTBEAT_S = 4
+
+# The page also sends {"type":"ping"} every 3 s. A phone that moves the browser
+# to the background (home button, app switch, screen lock) stops running the
+# page, so the pings stop, even if the phone keeps the socket itself open.
+# If we hear nothing for CLIENT_SILENT_S seconds we close the connection.
+# This only applies to clients that send pings at all, so an older page that
+# never pings (e.g. a phone still using a cached copy) is not kicked in a loop.
+CLIENT_SILENT_S = 9
+
+# Tell browsers not to reuse an old saved copy of the client files.
+NO_CACHE = {"Cache-Control": "no-cache"}
 CLIENT_DIR = Path(__file__).resolve().parent.parent / "client"
 METRICS_PAGE = Path(__file__).resolve().parent / "metrics.html"
 
@@ -43,10 +56,23 @@ def create_app(hub, metrics):
 
         session = Session(codec, write, metrics, peer=request.remote or "")
         hub.attach(session)
+        last_heard = time.monotonic()
+        sends_pings = False                    # becomes True at this client's first ping
+
+        async def watchdog():
+            while not ws.closed:
+                await asyncio.sleep(1)
+                if sends_pings and time.monotonic() - last_heard > CLIENT_SILENT_S:
+                    log.info("closing silent client %s", session)
+                    await ws.close()
+                    return
+
+        watchdog_task = asyncio.create_task(watchdog())
         try:
             async for frame in ws:
                 if frame.type != WSMsgType.TEXT:
                     continue
+                last_heard = time.monotonic()
                 data = frame.data.encode("utf-8")
                 metrics.bytes_received(len(data))
                 try:
@@ -55,10 +81,13 @@ def create_app(hub, metrics):
                     session.send({"type": "error", "reason": str(e)})
                     continue
                 for msg in messages:
+                    if msg["type"] == "ping":
+                        sends_pings = True
                     hub.handle(session, msg)
         except Exception:                      # never let one client crash the server
             log.exception("error on %s", session)
         finally:
+            watchdog_task.cancel()
             hub.detach(session)
             session.close()
         return ws
@@ -66,13 +95,13 @@ def create_app(hub, metrics):
     async def index(request):
         if request.headers.get("Upgrade", "").lower() == "websocket":
             return await websocket(request)
-        return web.FileResponse(CLIENT_DIR / "index.html")
+        return web.FileResponse(CLIENT_DIR / "index.html", headers=NO_CACHE)
 
     async def client_file(request):
         path = (CLIENT_DIR / request.match_info["name"]).resolve()
         if path.parent != CLIENT_DIR or not path.is_file():   # no "../" tricks
             raise web.HTTPNotFound()
-        return web.FileResponse(path)
+        return web.FileResponse(path, headers=NO_CACHE)
 
     async def metrics_page(request):
         return web.FileResponse(METRICS_PAGE)
