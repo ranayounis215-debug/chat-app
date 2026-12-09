@@ -74,6 +74,8 @@ class Hub:
     def handle(self, session, msg):
         """msg has already been validated by protocol.validate_client_message."""
         mtype = msg["type"]
+        if mtype == "ping":
+            return                            # only shows the client is alive (see app.py)
         if mtype == "hello":
             self._hello(session, msg)
         elif session.user is None:
