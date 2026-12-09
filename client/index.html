@@ -5,7 +5,7 @@
   <!-- viewport meta = makes the page scale properly on phones -->
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
   <title>Real-Time Chat</title>
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=2">
 </head>
 <body>
 
@@ -77,7 +77,9 @@
     </form>
   </div>
 
-  <script src="codec.js"></script>
-  <script src="app.js"></script>
+  <!-- "?v=…" makes phones download the new files instead of an old saved copy.
+       Raise the number whenever these files change. -->
+  <script src="codec.js?v=2"></script>
+  <script src="app.js?v=3"></script>
 </body>
 </html>
