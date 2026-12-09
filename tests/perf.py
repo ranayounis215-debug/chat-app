@@ -44,6 +44,7 @@ class Client:
                                              protocols=(f"chat-{self.codec.NAME}",))
         self._send = lambda data: asyncio.ensure_future(self.ws.send_str(data.decode()))
         self.task = asyncio.create_task(self._read_ws())
+        self.pinger = asyncio.create_task(self._ping())   # like the web page: "I'm still here"
         self.send({"type": "hello", "from": user, "password": password, "mode": "register"})
         await asyncio.wait_for(self.authed, 10)
 
@@ -75,6 +76,11 @@ class Client:
             if f and not f.done():
                 f.set_result(now)
 
+    async def _ping(self):
+        while True:
+            await asyncio.sleep(3)
+            self.send({"type": "ping"})
+
     async def _read_ws(self):
         async for frame in self.ws:
             if frame.type == aiohttp.WSMsgType.TEXT:
@@ -83,6 +89,7 @@ class Client:
 
     async def close(self):
         self.task.cancel()
+        self.pinger.cancel()
         await self.ws.close()
         await self.http.close()
 
