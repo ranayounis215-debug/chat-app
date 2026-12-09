@@ -21,8 +21,9 @@
 
 // The server also serves this page, so the WebSocket lives on the same host:port.
 const WS_URL = `ws://${location.host}`;
+const PING_EVERY_MS = 3000;                 // keep-alive interval (server drops us after ~9 s of silence)
 const RETRY_MIN = 1000;   // first reconnect attempt after 1 s
-const RETRY_MAX = 10000;  // never wait more than 10 s between attempts
+const RETRY_MAX = 3000;   // never wait more than 3 s between attempts (the server is on our LAN)
 
 // =====================================================================
 // State (everything the client knows lives here)
@@ -93,6 +94,7 @@ function load() {
 
 function connect() {
   clearTimeout(state.retryTimer);
+  if (document.hidden) return;                       // reconnect when the page is shown again
   // Don't open a second socket if one is already open/opening.
   if (state.ws && state.ws.readyState <= WebSocket.OPEN) return;
 
@@ -143,9 +145,33 @@ window.addEventListener("online", () => {            // the network comes back
   if (old) old.close();
   connect();
 });
-document.addEventListener("visibilitychange", () => { // the user returns to the tab
-  if (!document.hidden && state.me) connect();
+// When the phone hides the page (app switched, screen locked, tab closed) we close
+// the socket ourselves. Otherwise the phone may keep it half-alive for minutes and
+// the server would still count us as connected. Nothing is lost: messages sent to
+// us meanwhile are stored on the server and arrive via sync when we come back.
+function dropConnection() {
+  const old = state.ws;
+  state.ws = null;                                    // its onclose will now be ignored
+  clearTimeout(state.retryTimer);
+  if (old) old.close();
+  setStatus("offline");
+}
+
+document.addEventListener("visibilitychange", () => {
+  if (!state.me) return;
+  if (document.hidden) {
+    dropConnection();                                 // user left the page
+  } else {
+    state.retryDelay = RETRY_MIN;
+    connect();                                        // user came back: reconnect + sync
+  }
 });
+window.addEventListener("pagehide", () => { if (state.me) dropConnection(); });
+
+// Keep-alive: tell the server "I'm still here" every 3 seconds. When the phone
+// puts the browser in the background it stops running this timer, the server
+// hears nothing for ~9 s and closes the connection (see server/app.py).
+setInterval(() => { if (state.me) send({ type: "ping" }); }, PING_EVERY_MS);
 
 // Returns false if we are offline (the caller keeps the message in the outbox).
 function send(obj) {
@@ -297,7 +323,10 @@ function sendChat(text) {
   conv.messages.push({ ...msg, status: "pending" });
   save();
   renderMessages();
-  send(msg);                                       // if offline, flushOutbox() sends it later
+  if (!send(msg)) {                                // offline: flushOutbox() sends it after reconnecting
+    state.retryDelay = RETRY_MIN;                  // ...and try to reconnect right now, not after the backoff
+    connect();
+  }
 }
 
 function createGroup(name, members) {
